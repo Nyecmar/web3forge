@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Web3Forge — Java 实现的 Web3 钱包工具集与高性能撮合交易引擎演示终端">
+  <title>Web3Forge · 钱包与撮合交易终端</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-logo" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2 3.5 7v10L12 22l8.5-5V7L12 2Z" stroke="#7fb0ff" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="m7.5 9 2 6 2.5-4 2.5 4 2-6" stroke="#5fe6f7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand-name">Web3<span>Forge</span></div>
+      <div class="brand-tag">Wallet · Matching Engine · Java</div>
+    </div>
+  </div>
+  <nav class="nav" aria-label="主导航">
+    <button class="nav-btn active" data-view="trade" type="button">交易终端</button>
+    <button class="nav-btn" data-view="wallet" type="button">钱包工具</button>
+  </nav>
+  <div class="topbar-right">
+    <span class="ws-pill" id="wsPill" title="WebSocket 实时行情连接状态">
+      <span class="ws-dot"></span><span id="wsText">行情连接中…</span>
+    </span>
+  </div>
+</header>
+
+<main class="container">
+  <!-- ============================== 交易终端 ============================== -->
+  <section id="view-trade" class="view active">
+    <div class="panel ticker-bar">
+      <div class="market-tabs" id="marketTabs"></div>
+      <div class="ticker-price">
+        <div class="ticker-last" id="tickerLast">—</div>
+        <div class="ticker-sub" id="tickerSub">最新成交价</div>
+      </div>
+      <div class="ticker-stats">
+        <div class="stat"><span>区间最高</span><b id="statHigh">—</b></div>
+        <div class="stat"><span>区间最低</span><b id="statLow">—</b></div>
+        <div class="stat"><span>成交量</span><b id="statVol">—</b></div>
+        <div class="stat"><span>成交额</span><b id="statQuoteVol">—</b></div>
+        <div class="stat"><span>费率</span><b id="statFees">—</b></div>
+      </div>
+      <div class="user-chip" title="当前模拟交易账户，保存在浏览器本地">
+        <span class="dot"></span><span>账户</span><b id="userChip">—</b>
+        <button class="link-btn" id="btnChangeUser" type="button">更换</button>
+      </div>
+    </div>
+
+    <div class="trade-grid">
+      <!-- 订单簿 -->
+      <div class="panel orderbook-panel">
+        <div class="panel-head">
+          <h3>订单簿</h3>
+          <span class="hint" id="bookHint">实时深度</span>
+        </div>
+        <div class="ob-head">
+          <span>价格 (<span class="quote-asset">USDT</span>)</span>
+          <span>数量 (<span class="base-asset">ETH</span>)</span>
+          <span>合计</span>
+        </div>
+        <div class="ob-asks" id="obAsks"></div>
+        <div class="ob-spread">
+          <span id="obLast">—</span>
+          <span id="obSpread">价差 —</span>
+        </div>
+        <div class="ob-bids" id="obBids"></div>
+      </div>
+
+      <!-- 下单 + 委托 -->
+      <div class="center-col">
+        <div class="panel ticket-panel">
+          <div class="side-tabs">
+            <button class="side-tab buy active" data-side="BUY" type="button">买入</button>
+            <button class="side-tab sell" data-side="SELL" type="button">卖出</button>
+          </div>
+          <div class="type-row">
+            <div class="seg" id="typeSeg">
+              <button class="seg-btn active" data-type="LIMIT" type="button">限价单</button>
+              <button class="seg-btn" data-type="MARKET" type="button">市价单</button>
+            </div>
+            <label class="tif-wrap" id="tifWrap">有效期
+              <select id="tifSelect">
+                <option value="GTC">GTC 撤单前有效</option>
+                <option value="IOC">IOC 立即成交或取消</option>
+                <option value="FOK">FOK 全部成交或取消</option>
+                <option value="POST_ONLY">Post Only 只做 Maker</option>
+              </select>
+            </label>
+          </div>
+          <form id="orderForm" autocomplete="off">
+            <div class="field">
+              <label>价格 <span class="dim" id="priceHint">限价</span></label>
+              <div class="input-wrap">
+                <input id="priceInput" inputmode="decimal" placeholder="0.00" aria-label="价格">
+                <span class="suffix quote-asset">USDT</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>数量</label>
+              <div class="input-wrap">
+                <input id="qtyInput" inputmode="decimal" placeholder="0.00" aria-label="数量">
+                <span class="suffix base-asset">ETH</span>
+              </div>
+            </div>
+            <div class="pct-row">
+              <button type="button" class="pct-btn" data-pct="0.25">25%</button>
+              <button type="button" class="pct-btn" data-pct="0.5">50%</button>
+              <button type="button" class="pct-btn" data-pct="0.75">75%</button>
+              <button type="button" class="pct-btn" data-pct="1">100%</button>
+            </div>
+            <div class="summary">
+              <div><span>可用余额</span><b id="availText">—</b></div>
+              <div><span>预计成交额</span><b id="totalText">—</b></div>
+              <div><span>预估手续费 (<span id="feeRateLabel">0.05%</span>)</span><b id="feeText">—</b></div>
+            </div>
+            <button type="submit" class="btn submit-btn buy" id="submitOrderBtn">买入 ETH</button>
+          </form>
+        </div>
+
+        <div class="panel orders-panel">
+          <div class="panel-head">
+            <h3>当前委托</h3>
+            <span class="hint" id="openOrdersCount">0 笔</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+              <tr><th>时间</th><th>交易对</th><th>方向</th><th>价格</th><th>数量</th><th>已成交</th><th>状态</th><th></th></tr>
+              </thead>
+              <tbody id="openOrdersBody">
+              <tr><td colspan="8" class="empty">暂无委托，先领取体验金再下单吧</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 成交 + 资产 -->
+      <div class="right-col">
+        <div class="panel tape-panel">
+          <div class="panel-head">
+            <h3>最近成交</h3>
+            <span class="hint" id="tapeCount">0 笔</span>
+          </div>
+          <div class="tape-head"><span>时间</span><span>价格</span><span>数量</span></div>
+          <div class="tape" id="tapeList"><div class="tape-empty">等待成交…</div></div>
+        </div>
+        <div class="panel account-panel">
+          <div class="panel-head">
+            <h3>我的资产</h3>
+            <button class="btn btn-sm btn-primary" id="btnFaucet" type="button">领取体验金</button>
+          </div>
+          <table class="data-table compact">
+            <thead><tr><th>资产</th><th class="num">可用</th><th class="num">冻结</th></tr></thead>
+            <tbody id="accountBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== 钱包工具 ============================== -->
+  <section id="view-wallet" class="view">
+    <div class="hero">
+      <div>
+        <h1>Web3 <span>钱包工具箱</span></h1>
+        <p>助记词与 HD 派生、Keystore 加解密、EIP-191 / EIP-712 签名、EIP-1559 与 Legacy 交易签名，以及多网络 JSON-RPC 网关，全部由 Java 后端完成。</p>
+      </div>
+      <div class="hero-badges">
+        <span class="pill"><b>BIP-39/44</b> HD 钱包</span>
+        <span class="pill"><b>Keystore V3</b> scrypt</span>
+        <span class="pill"><b>EIP-1559</b> 动态费率</span>
+        <span class="pill"><b>ERC-20</b> ABI 编解码</span>
+      </div>
+    </div>
+
+    <div class="notice">
+      <span>⚠</span>
+      <div><b>安全提示：</b>本页面是本地演示工具。你输入的助记词、私钥仅用于当前请求的内存计算，服务端不落库、不写日志；但请不要在不可信的网络或设备上输入持有真实资产的私钥。生产环境请在离线或客户端本地完成签名，仅广播已签名的 rawTransaction。演示用助记词（如 Hardhat 测试助记词）仅供测试，切勿转入真实资产。</div>
+    </div>
+
+    <div class="wallet-grid">
+      <!-- 创建钱包 -->
+      <div class="panel card">
+        <div class="panel-head"><h3>创建新钱包</h3><span class="hint">m/44'/60'/0'/0/{index}</span></div>
+        <div class="card-body">
+          <p class="card-desc">生成全新的 BIP-39 助记词并派生第一个以太坊账户；填写密码后会同时导出 Web3 Secret Storage (V3, scrypt) Keystore JSON。</p>
+          <div class="field-row">
+            <div class="field">
+              <label>助记词长度</label>
+              <select id="genWords">
+                <option value="12">12 个单词（128 bit）</option>
+                <option value="15">15 个单词（160 bit）</option>
+                <option value="18">18 个单词（192 bit）</option>
+                <option value="21">21 个单词（224 bit）</option>
+                <option value="24">24 个单词（256 bit）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Keystore 密码（可选，至少 8 位）</label>
+              <input id="genPassword" type="password" placeholder="留空则不导出 Keystore" autocomplete="new-password">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnGenerate" type="button">生成新钱包</button>
+            <span class="hint">结果仅保留在当前页面内存</span>
+          </div>
+          <div class="result-box" id="genResult"></div>
+        </div>
+      </div>
+
+      <!-- 导入与派生 -->
+      <div class="panel card">
+        <div class="panel-head"><h3>导入钱包与 HD 派生</h3><span class="hint">助记词 / 私钥 / 批量地址</span></div>
+        <div class="card-body">
+          <div class="sub-title">通过助记词导入</div>
+          <div class="field">
+            <label>助记词（12–24 个单词，空格分隔）</label>
+            <textarea id="impMnemonic" placeholder="test test test test test test test test test test test junk"></textarea>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Passphrase（可选）</label><input id="impPassphrase" placeholder="BIP-39 密码短语"></div>
+            <div class="field"><label>账户索引</label><input id="impIndex" type="number" min="0" value="0"></div>
+            <div class="field"><label>Keystore 密码（可选）</label><input id="impPassword" type="password" placeholder="≥ 8 位" autocomplete="new-password"></div>
+          </div>
+          <div class="btn-row"><button class="btn btn-primary" id="btnImportMnemonic" type="button">导入并派生账户</button></div>
+          <div class="result-box" id="importResult"></div>
+
+          <div class="divider"></div>
+          <div class="sub-title">通过私钥导入</div>
+          <div class="field-row">
+            <div class="field" style="flex:2"><label>私钥（32 字节 hex）</label><input id="impPrivateKey" placeholder="0x…" autocomplete="off"></div>
+            <div class="field"><label>Keystore 密码（可选）</label><input id="impKeyPassword" type="password" placeholder="≥ 8 位" autocomplete="new-password"></div>
+          </div>
+          <div class="btn-row"><button class="btn btn-ghost" id="btnImportKey" type="button">导入私钥</button></div>
+          <div class="result-box" id="importKeyResult"></div>
+
+          <div class="divider"></div>
+          <div class="sub-title">批量派生地址</div>
+          <div class="field">
+            <label>助记词</label>
+            <textarea id="deriveMnemonic" placeholder="导入或粘贴助记词后进行批量派生"></textarea>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>起始索引</label><input id="deriveStart" type="number" min="0" value="0"></div>
+            <div class="field"><label>派生数量（1–100）</label><input id="deriveCount" type="number" min="1" max="100" value="5"></div>
+            <div class="field" style="display:flex;justify-content:flex-end;padding-bottom:8px">
+              <label class="check-line"><input type="checkbox" id="deriveKeys"> 同时派生私钥</label>
+            </div>
+          </div>
+          <div class="btn-row"><button class="btn btn-primary" id="btnDerive" type="button">派生地址</button></div>
+          <div class="result-box" id="deriveResult"></div>
+        </div>
+      </div>
+
+      <!-- 消息签名 -->
+      <div class="panel card">
+        <div class="panel-head"><h3>消息签名与验签</h3><span class="hint">EIP-191 personal_sign</span></div>
+        <div class="card-body">
+          <div class="field">
+            <label>签名私钥</label>
+            <textarea id="msgPrivateKey" placeholder="0x…（仅用于本次签名）"></textarea>
+          </div>
+          <div class="field">
+            <label>消息内容</label>
+            <textarea id="msgContent" placeholder="Hello Web3Forge">Hello Web3Forge</textarea>
+          </div>
+          <div class="btn-row"><button class="btn btn-primary" id="btnSignMessage" type="button">签名消息</button></div>
+          <div class="result-box" id="signMessageResult"></div>
+
+          <div class="divider"></div>
+          <div class="sub-title">验证签名</div>
+          <div class="field-row">
+            <div class="field" style="flex:1.4"><label>签名地址</label><input id="verifyAddress" placeholder="0x…"></div>
+            <div class="field" style="flex:2"><label>签名（65 字节 hex）</label><input id="verifySignature" placeholder="0x…"></div>
+          </div>
+          <div class="field"><label>原始消息</label><input id="verifyMessage" placeholder="被签名的原始消息"></div>
+          <div class="btn-row"><button class="btn btn-ghost" id="btnVerifyMessage" type="button">验证签名</button></div>
+          <div class="result-box" id="verifyResult"></div>
+        </div>
+      </div>
+
+      <!-- 交易签名 -->
+      <div class="panel card">
+        <div class="panel-head"><h3>离线交易签名</h3><span class="hint">EIP-1559 / EIP-155 Legacy</span></div>
+        <div class="card-body">
+          <p class="card-desc">在本地构造并签名原始交易，不广播。得到的 rawTransaction 可粘贴到「广播与一键转账」发送，或提交到任意节点。</p>
+          <div class="field-row">
+            <div class="field">
+              <label>交易类型</label>
+              <select id="txType">
+                <option value="eip1559">EIP-1559 (Type 2)</option>
+                <option value="legacy">Legacy (EIP-155)</option>
+              </select>
+            </div>
+            <div class="field"><label>Chain ID</label><input id="txChainId" value="11155111"></div>
+            <div class="field"><label>Nonce</label><input id="txNonce" value="0"></div>
+          </div>
+          <div class="field"><label>接收地址 to</label><input id="txTo" placeholder="0x…"></div>
+          <div class="field-row">
+            <div class="field"><label>Value（wei）</label><input id="txValue" value="0"></div>
+            <div class="field"><label>Gas Limit</label><input id="txGasLimit" value="21000"></div>
+          </div>
+          <div class="field-row" id="eip1559Fields">
+            <div class="field"><label>Max Priority Fee（wei）</label><input id="txPriorityFee" value="1000000000"></div>
+            <div class="field"><label>Max Fee（wei）</label><input id="txMaxFee" value="20000000000"></div>
+          </div>
+          <div class="field-row" id="legacyFields" style="display:none">
+            <div class="field"><label>Gas Price（wei）</label><input id="txGasPrice" value="10000000000"></div>
+          </div>
+          <div class="field"><label>Calldata（可选，hex）</label><input id="txData" placeholder="0x（默认空）"></div>
+          <div class="field">
+            <label>签名私钥</label>
+            <textarea id="txPrivateKey" placeholder="0x…（仅用于本次签名）"></textarea>
+          </div>
+          <div class="btn-row"><button class="btn btn-primary" id="btnSignTx" type="button">签名交易</button></div>
+          <div class="result-box" id="signTxResult"></div>
+        </div>
+      </div>
+
+      <!-- 链上查询 -->
+      <div class="panel card">
+        <div class="panel-head"><h3>链上查询</h3><span class="hint">JSON-RPC Gateway</span></div>
+        <div class="card-body">
+          <div class="field-row">
+            <div class="field"><label>网络</label><select id="chainNetwork"></select></div>
+            <div class="field" style="flex:2"><label>地址</label><input id="chainAddress" placeholder="0x…"></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnQueryBalance" type="button">查询原生余额</button>
+            <button class="btn btn-ghost" id="btnQueryNonce" type="button">查询 Nonce</button>
+            <button class="btn btn-ghost" id="btnQueryGas" type="button">查询 Gas Price</button>
+          </div>
+          <div class="divider"></div>
+          <div class="sub-title">ERC-20 余额</div>
+          <div class="inline-form">
+            <input id="tokenAddress" placeholder="Token 合约地址 0x…">
+            <button class="btn btn-ghost" id="btnQueryToken" type="button">查询</button>
+          </div>
+          <div class="sub-title">交易回执</div>
+          <div class="inline-form">
+            <input id="txHashQuery" placeholder="交易哈希 0x…">
+            <button class="btn btn-ghost" id="btnQueryTx" type="button">查询回执</button>
+          </div>
+          <div class="result-box" id="chainQueryResult"></div>
+        </div>
+      </div>
+
+      <!-- 广播与转账 -->
+      <div class="panel card">
+        <div class="panel-head"><h3>广播与一键转账</h3><span class="hint">eth_sendRawTransaction · EIP-1559</span></div>
+        <div class="card-body">
+          <div class="field-row">
+            <div class="field"><label>网络</label><select id="gatewayNetwork"></select></div>
+          </div>
+          <div class="field">
+            <label>已签名交易 rawTransaction</label>
+            <textarea id="rawTxInput" placeholder="0x02…（由「离线交易签名」生成后自动填入）"></textarea>
+          </div>
+          <div class="btn-row"><button class="btn btn-primary" id="btnBroadcast" type="button">广播交易</button></div>
+
+          <div class="divider"></div>
+          <div class="sub-title">原生币转账</div>
+          <div class="field">
+            <label>私钥</label>
+            <textarea id="nativePrivateKey" placeholder="0x…（仅用于本次请求）"></textarea>
+          </div>
+          <div class="field-row">
+            <div class="field" style="flex:2"><label>收款地址</label><input id="nativeTo" placeholder="0x…"></div>
+            <div class="field"><label>金额（原生币）</label><input id="nativeAmount" placeholder="0.001"></div>
+          </div>
+          <div class="btn-row"><button class="btn btn-ghost" id="btnSendNative" type="button">签名并发送</button></div>
+
+          <div class="divider"></div>
+          <div class="sub-title">ERC-20 转账</div>
+          <div class="field">
+            <label>私钥</label>
+            <textarea id="erc20PrivateKey" placeholder="0x…（仅用于本次请求）"></textarea>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Token 合约</label><input id="erc20Token" placeholder="0x…"></div>
+            <div class="field"><label>收款地址</label><input id="erc20To" placeholder="0x…"></div>
+            <div class="field"><label>数量（最小单位）</label><input id="erc20Amount" placeholder="如 1000000 = 1 USDT(6)"></div>
+          </div>
+          <div class="btn-row"><button class="btn btn-ghost" id="btnSendErc20" type="button">签名并发送</button></div>
+          <div class="result-box" id="transferResult"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <b>Web3Forge</b> · Java 21 · Spring Boot · web3j · 开源演示项目，所有链上交互请使用测试网与测试密钥，不构成任何投资建议。
+</footer>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="/js/app.js"></script>
+</body>
+</html>

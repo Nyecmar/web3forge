@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build & test (JDK 21)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Verify (compile + unit + integration tests)
+        run: mvn -B -ntp clean verify
+
+      - name: Upload server jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: web3forge-server
+          path: server/target/web3forge-server.jar
+          if-no-files-found: error

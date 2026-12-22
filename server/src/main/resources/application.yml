@@ -1,0 +1,63 @@
+server:
+  port: 8080
+  compression:
+    enabled: true
+  error:
+    include-message: never
+
+spring:
+  application:
+    name: web3forge
+  jackson:
+    generator:
+      write-bigdecimal-as-plain: true
+    default-property-inclusion: non_null
+  web:
+    resources:
+      cache:
+        period: 0
+
+web3forge:
+  rpc:
+    # Public endpoints used by the on-chain gateway. Override with your own archive/paid nodes.
+    networks:
+      ethereum: https://ethereum-rpc.publicnode.com
+      sepolia: https://ethereum-sepolia-rpc.publicnode.com
+      polygon: https://polygon-bor-rpc.publicnode.com
+      bsc: https://bsc-dataseed.binance.org
+  exchange:
+    maker-fee-rate: 0.0002
+    taker-fee-rate: 0.0005
+    markets:
+      - symbol: BTC-USDT
+        base-asset: BTC
+        quote-asset: USDT
+        price-scale: 2
+        quantity-scale: 5
+        min-quantity: 0.00001
+        min-notional: 10
+      - symbol: ETH-USDT
+        base-asset: ETH
+        quote-asset: USDT
+        price-scale: 2
+        quantity-scale: 4
+        min-quantity: 0.0001
+        min-notional: 10
+      - symbol: SOL-USDT
+        base-asset: SOL
+        quote-asset: USDT
+        price-scale: 3
+        quantity-scale: 2
+        min-quantity: 0.01
+        min-notional: 10
+  demo:
+    # Seeds a simulated market-making ladder for user "demo-mm" at startup.
+    liquidity: true
+    reference-prices:
+      BTC-USDT: 60000
+      ETH-USDT: 3000
+      SOL-USDT: 150
+
+logging:
+  level:
+    io.web3forge: INFO
